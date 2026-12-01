@@ -73,6 +73,13 @@ typedef void (LA_CC *ReleaseCallbackType)(int, Release*, void*);
 #define LA_RELEASES_ALL ((uint32_t)1)
 #define LA_RELEASES_ALLOWED ((uint32_t)2)
 
+#define LA_RESOURCE_TYPE_PRODUCT ((uint32_t)1)
+#define LA_RESOURCE_TYPE_LICENSE ((uint32_t)2)
+#define LA_RESOURCE_TYPE_USER ((uint32_t)4)
+#define LA_RESOURCE_TYPE_ACTIVATION ((uint32_t)8)
+#define LA_RESOURCE_TYPE_TRIAL_ACTIVATION ((uint32_t)16)
+#define LA_RESOURCE_TYPE_ORGANIZATION ((uint32_t)32)
+
 /*
     FUNCTION: SetProductFile()
 
@@ -225,7 +232,7 @@ LEXACTIVATOR_API int LA_CC SetDebugMode(uint32_t enable);
     PARAMETERS:
     * fingerprint - string of minimum length 64 characters and maximum length 256 characters.
 
-    RETURN CODES: LA_OK, LA_E_PRODUCT_ID, LA_E_CUSTOM_FINGERPRINT_LENGTH
+    RETURN CODES: LA_OK, LA_E_CUSTOM_FINGERPRINT_LENGTH
 */
 LEXACTIVATOR_API int LA_CC SetCustomDeviceFingerprint(CSTRTYPE fingerprint);
 
@@ -267,9 +274,10 @@ LEXACTIVATOR_API int LA_CC SetLicenseUserCredential(CSTRTYPE email, CSTRTYPE pas
     Whenever the server sync occurs in a separate thread, and server returns the response,
     license callback function gets invoked with the following status codes:
     LA_OK, LA_EXPIRED, LA_SUSPENDED,
-    LA_E_REVOKED, LA_E_ACTIVATION_NOT_FOUND, LA_E_MACHINE_FINGERPRINT
+    LA_E_REVOKED, LA_E_ACTIVATION_NOT_FOUND, LA_E_MACHINE_FINGERPRINT,
     LA_E_AUTHENTICATION_FAILED, LA_E_COUNTRY, LA_E_INET, LA_E_SERVER,
-    LA_E_RATE_LIMIT, LA_E_IP, LA_E_RELEASE_VERSION_NOT_ALLOWED, LA_E_RELEASE_VERSION_FORMAT
+    LA_E_RATE_LIMIT, LA_E_IP, LA_E_RELEASE_VERSION_NOT_ALLOWED, LA_E_RELEASE_VERSION_FORMAT,
+    LA_E_INSUFFICIENT_SYSTEM_RESOURCES
 
     PARAMETERS:
     * callback - name of the callback function
@@ -301,6 +309,8 @@ LEXACTIVATOR_API int LA_CC SetActivationLeaseDuration(int64_t leaseDuration);
     The  metadata appears along with the activation details of the license
     in dashboard.
 
+    NOTE: This function is deprecated. Use SetCustomAttribute() instead.
+
     PARAMETERS:
     * key - string of maximum length 256 characters.
     * value - string of maximum length 4096 characters.
@@ -318,6 +328,8 @@ LEXACTIVATOR_API int LA_CC SetActivationMetadata(CSTRTYPE key, CSTRTYPE value);
     The  metadata appears along with the trial activation details of the product
     in dashboard.
 
+    NOTE: This function is deprecated. Use SetCustomAttribute() instead.
+
     PARAMETERS:
     * key - string of maximum length 256 characters.
     * value - string of maximum length 4096 characters.
@@ -326,6 +338,53 @@ LEXACTIVATOR_API int LA_CC SetActivationMetadata(CSTRTYPE key, CSTRTYPE value);
     LA_E_METADATA_VALUE_LENGTH, LA_E_TRIAL_ACTIVATION_METADATA_LIMIT
 */
 LEXACTIVATOR_API int LA_CC SetTrialActivationMetadata(CSTRTYPE key, CSTRTYPE value);
+
+/*
+    FUNCTION: SetCustomAttribute()
+
+    PURPOSE: Sets the value of the custom attribute for the specified resource type.
+
+    If the custom attribute is required, this function must be called before the
+    license or trial is activated.
+
+    GetCustomAttribute() does not return the value until the license or trial has
+    been activated or synced.
+
+    Setting an existing custom attribute overwrites its value. A value cannot be
+    removed, but an empty string is a valid value.
+
+    A license custom attribute must grant the application read-write access. Activation
+    custom attributes are always read-write. Setting a read only license custom
+    attribute returns LA_E_CUSTOM_ATTRIBUTE_ACCESS_DENIED.
+
+    PARAMETERS:
+    * resourceType - the resource on which to set the custom attribute. Pass exactly
+      one of the following values: LA_RESOURCE_TYPE_LICENSE, LA_RESOURCE_TYPE_ACTIVATION,
+      LA_RESOURCE_TYPE_TRIAL_ACTIVATION. Combining the values using the bitwise OR
+      operator is not supported. The product, user and organization custom attributes cannot
+      be set by the application and return LA_E_CUSTOM_ATTRIBUTE_RESOURCE_TYPE_INVALID.
+
+      - LA_RESOURCE_TYPE_LICENSE: Sets the custom attribute on the license. The
+        value appears along with the license details in the dashboard.
+
+      - LA_RESOURCE_TYPE_ACTIVATION: Sets the custom attribute on the activation.
+        The value appears along with the activation details of the license in the
+        dashboard.
+
+      - LA_RESOURCE_TYPE_TRIAL_ACTIVATION: Sets the custom attribute on the trial
+        activation. The value appears along with the trial activation details of the
+        product in the dashboard.
+
+    * name - name of the custom attribute.
+    * value - value of the custom attribute, of maximum length 1024 characters.
+
+    RETURN CODES: LA_OK, LA_E_PRODUCT_ID, LA_E_LICENSE_KEY,
+    LA_E_CUSTOM_ATTRIBUTE_RESOURCE_TYPE_INVALID, LA_E_CUSTOM_ATTRIBUTE_NAME_LENGTH,
+    LA_E_CUSTOM_ATTRIBUTE_VALUE_LENGTH, LA_E_CUSTOM_ATTRIBUTE_LIMIT,
+    LA_E_CUSTOM_ATTRIBUTE_ACCESS_DENIED
+*/
+LEXACTIVATOR_API int LA_CC SetCustomAttribute(uint32_t resourceType, CSTRTYPE name, CSTRTYPE value);
+
 
 /*
     FUNCTION: SetAppVersion()
@@ -446,7 +505,7 @@ LEXACTIVATOR_API int LA_CC SetNetworkProxy(CSTRTYPE proxy);
     PARAMETERS:
     * host - the address of the Cryptlex on-premise server
 
-    RETURN CODES: LA_OK, LA_E_PRODUCT_ID, LA_E_HOST_URL
+    RETURN CODES: LA_OK, LA_E_HOST_URL
 */
 LEXACTIVATOR_API int LA_CC SetCryptlexHost(CSTRTYPE host);
 
@@ -478,11 +537,76 @@ LEXACTIVATOR_API int LA_CC SetTwoFactorAuthenticationCode(CSTRTYPE twoFactorAuth
 LEXACTIVATOR_API int LA_CC SetCacheMode(uint32_t enable);
 
 /*
+   FUNCTION: SetTlsPeerVerification()
+
+   PURPOSE: Enables or disables TLS/SSL peer certificate verification.
+
+   Use enable = 1 to explicitly enable verification. Use SetTlsTrustStore() to
+   specify the certificate bundle or CA directory explicitly; otherwise the SDK
+   probes the following standard system paths and uses the first one found:
+
+   CA bundle file candidates (CURLOPT_CAINFO), in order:
+     /etc/ssl/certs/ca-certificates.crt
+     /etc/pki/tls/certs/ca-bundle.crt
+     /etc/ssl/ca-bundle.pem
+     /etc/pki/tls/cacert.pem
+     /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem
+     /etc/ssl/cert.pem
+     /etc/openssl/certs/ca-certificates.crt
+     /usr/local/etc/ssl/cert.pem
+     /usr/local/etc/openssl/cert.pem
+     /usr/local/share/certs/ca-root-nss.crt
+
+   CA directory candidates (CURLOPT_CAPATH), in order:
+     /etc/ssl/certs
+     /etc/pki/tls/certs
+     /etc/openssl/certs
+
+   NOTE: This function is only supported on Linux. On Linux, TLS/SSL peer
+   verification is disabled by default; on all other platforms, it is enabled
+   by default, and this function has no effect.
+
+   PARAMETERS:
+   * enable - 0 to disable peer verification, 1 to enable it.
+
+   RETURN CODES: LA_OK
+*/
+LEXACTIVATOR_API int LA_CC SetTlsPeerVerification(uint32_t enable);
+
+/*
+   FUNCTION: SetTlsTrustStore()
+
+   PURPOSE: Specifies the certificate bundle file and/or CA directory the SDK uses
+   to validate server certificates over HTTPS; if not called the standard system CA paths
+   are probed automatically when verification is enabled. See SetTlsPeerVerification()
+   for the list of candidate paths used during automatic resolution.
+
+   When a path is provided, only the provided path(s) are used and the standard system
+   paths are not added. Pass NULL for any source you don't want to use. Passing NULL for
+   both arguments resets the trust store to the standard system paths.
+
+   If either path is provided and does not exist, LA_E_FILE_PATH is returned and no
+   change is made.
+
+   NOTE: This function is only supported on Linux. It only configures the trust store;
+   call SetTlsPeerVerification(1) to enable verification.
+
+   PARAMETERS:
+   * caBundleFilePath - path to a certificate bundle file (CURLOPT_CAINFO)
+   * caDirectoryPath - path to a directory of CA certificates (CURLOPT_CAPATH)
+
+   RETURN CODES: LA_OK, LA_E_FILE_PATH
+*/
+LEXACTIVATOR_API int LA_CC SetTlsTrustStore(CSTRTYPE caBundleFilePath, CSTRTYPE caDirectoryPath);
+
+/*
     FUNCTION: GetProductMetadata()
 
     PURPOSE: Gets the product metadata as set in the dashboard.
 
     This is available for trial as well as license activations.
+
+    NOTE: This function is deprecated. Use GetCustomAttribute() instead.
 
     PARAMETERS:
     * key - key to retrieve the value
@@ -624,6 +748,8 @@ LEXACTIVATOR_API int LA_CC GetFeatureEntitlement(CSTRTYPE featureName, FeatureEn
     FUNCTION: GetLicenseMetadata()
 
     PURPOSE: Gets the license metadata as set in the dashboard.
+
+    NOTE: This function is deprecated. Use GetCustomAttribute() instead.
 
     PARAMETERS:
     * key - key to retrieve the value
@@ -849,6 +975,8 @@ LEXACTIVATOR_API int LA_CC GetLicenseUserCompany(STRTYPE company, uint32_t lengt
 
     PURPOSE: Gets the metadata associated with the license user.
 
+    NOTE: This function is deprecated. Use GetCustomAttribute() instead.
+
     PARAMETERS:
     * key - key to retrieve the value
     * value - pointer to a buffer that receives the value of the string
@@ -937,6 +1065,8 @@ LEXACTIVATOR_API int LA_CC GetActivationId(STRTYPE id, uint32_t length);
 
     PURPOSE: Gets the activation metadata.
 
+    NOTE: This function is deprecated. Use GetCustomAttribute() instead.
+
     PARAMETERS:
     * key - key to retrieve the value
     * value - pointer to a buffer that receives the value of the string
@@ -1006,6 +1136,8 @@ LEXACTIVATOR_API int LA_CC GetLastActivationError(uint32_t *errorPtr);
 
     PURPOSE: Gets the trial activation metadata.
 
+    NOTE: This function is deprecated. Use GetCustomAttribute() instead.
+
     PARAMETERS:
     * key - key to retrieve the value
     * value - pointer to a buffer that receives the value of the string
@@ -1015,6 +1147,74 @@ LEXACTIVATOR_API int LA_CC GetLastActivationError(uint32_t *errorPtr);
 */
 
 LEXACTIVATOR_API int LA_CC GetTrialActivationMetadata(CSTRTYPE key, STRTYPE value, uint32_t length);
+
+/*
+    FUNCTION: GetCustomAttribute()
+
+    PURPOSE: Gets the value of the custom attribute for the specified resource type.
+
+    Only the custom attributes which grant the application read access are available. An
+    attribute whose application access is set to none behaves as if it does not exist and
+    returns LA_E_CUSTOM_ATTRIBUTE_NOT_FOUND.
+
+    A value set with SetCustomAttribute() is not returned by this function until the license
+    or trial has been activated or synced.
+
+    PARAMETERS:
+    * resourceType - the resource on which the custom attribute is defined. Pass exactly
+      one of the following values: LA_RESOURCE_TYPE_PRODUCT, LA_RESOURCE_TYPE_LICENSE,
+      LA_RESOURCE_TYPE_USER, LA_RESOURCE_TYPE_ACTIVATION, LA_RESOURCE_TYPE_TRIAL_ACTIVATION , LA_RESOURCE_TYPE_ORGANIZATION.
+      Combining the values using the bitwise OR operator is not supported.
+
+      - LA_RESOURCE_TYPE_PRODUCT: Gets the custom attribute defined on the product. This is
+        available for trial as well as license activations.
+
+      - LA_RESOURCE_TYPE_LICENSE: Gets the custom attribute defined on the license.
+
+      - LA_RESOURCE_TYPE_USER: Gets the custom attribute defined on the user the license is
+        assigned to.
+
+      - LA_RESOURCE_TYPE_ACTIVATION: Gets the custom attribute defined on the current
+        activation.
+
+      - LA_RESOURCE_TYPE_TRIAL_ACTIVATION: Gets the custom attribute defined on the current
+        trial activation.
+
+      - LA_RESOURCE_TYPE_ORGANIZATION: Gets the custom attribute defined on the organization the license
+        is linked to.
+
+    * name - name of the custom attribute to retrieve the value.
+    * value - pointer to a buffer that receives the value of the custom attribute.
+    * length - size of the buffer pointed to by the value parameter.
+
+    RETURN CODES: LA_OK, LA_FAIL, LA_E_PRODUCT_ID,
+    LA_E_CUSTOM_ATTRIBUTE_RESOURCE_TYPE_INVALID, LA_E_CUSTOM_ATTRIBUTE_NOT_FOUND,
+    LA_E_BUFFER_SIZE
+*/
+LEXACTIVATOR_API int LA_CC GetCustomAttribute(uint32_t resourceType, CSTRTYPE name, STRTYPE value, uint32_t length);
+
+/*
+    FUNCTION: GetCustomAttributes()
+
+    PURPOSE: Gets the custom attributes for the specified resource type.
+
+    Only the custom attributes which grant the application read access are returned.
+
+    PARAMETERS:
+    * resourceType - the resource on which the custom attributes are defined. Pass exactly
+      one of the following values: LA_RESOURCE_TYPE_PRODUCT, LA_RESOURCE_TYPE_LICENSE,
+      LA_RESOURCE_TYPE_USER, LA_RESOURCE_TYPE_ACTIVATION, LA_RESOURCE_TYPE_TRIAL_ACTIVATION, LA_RESOURCE_TYPE_ORGANIZATION.
+      Combining the values using the bitwise OR operator is not supported.
+
+    * customAttributes - pointer to the array of structs that receives the values of the
+      custom attributes. The array must be of size MAX_CUSTOM_ATTRIBUTES.
+    * length - size of the customAttributes array.
+
+    RETURN CODES: LA_OK, LA_FAIL, LA_E_PRODUCT_ID,
+    LA_E_CUSTOM_ATTRIBUTE_RESOURCE_TYPE_INVALID, LA_E_BUFFER_SIZE
+*/
+LEXACTIVATOR_API int LA_CC GetCustomAttributes(uint32_t resourceType, CustomAttribute* customAttributes, uint32_t length);
+
 
 /*
     FUNCTION: GetTrialExpiryDate()
@@ -1066,6 +1266,37 @@ LEXACTIVATOR_API int LA_CC GetLocalTrialExpiryDate(uint32_t *trialExpiryDate);
     RETURN CODES: LA_OK, LA_E_BUFFER_SIZE
 */
 LEXACTIVATOR_API int LA_CC GetLibraryVersion(STRTYPE libraryVersion, uint32_t length);
+
+/*
+    FUNCTION: GetDataStoreInfo()
+
+    PURPOSE: Gets information about the data store used by LexActivator on the
+    current platform, including the location where the data is stored.
+
+    The path member is the fully resolved location of the data and does not
+    include the name of the data file. If a custom directory has been set using
+    the SetDataDirectory() function, that directory is returned.
+
+    On Windows, when the LA_USER or LA_SYSTEM flag is used, the data is stored in
+    the registry. In that case the path member is the registry key path and not a
+    filesystem directory.
+
+    When the LA_IN_MEMORY flag is used, nothing is persisted, storageKind is
+    "in-memory" and path is empty.
+
+    This function must be called after calling the SetProductId() function.
+
+    PARAMETERS:
+    * dataStoreInfo - pointer to a DataStoreInfo struct that receives the
+      information
+
+    RETURN CODES: LA_OK, LA_E_PRODUCT_ID, LA_E_BUFFER_SIZE
+
+    NOTE: The path is intended for inspection only. Do not delete, move or modify
+    its contents. To release the activation and clear the activation data of your
+    product, use the DeactivateLicense() function.
+*/
+LEXACTIVATOR_API int LA_CC GetDataStoreInfo(DataStoreInfo *dataStoreInfo);
 
 /*
     FUNCTION: CheckForReleaseUpdate()
@@ -1152,6 +1383,33 @@ LEXACTIVATOR_API int LA_CC AuthenticateUser(CSTRTYPE email, CSTRTYPE password);
 LEXACTIVATOR_API int LA_CC AuthenticateUserWithIdToken(CSTRTYPE idToken);
 
 /*
+    FUNCTION: LookupLicense()
+
+    PURPOSE: Retrieves the license information from the Cryptlex servers without
+    activating the license.
+
+    This function sends a network request to the Cryptlex servers. It is optional
+    and is not required by the standard activation flow. It is intended for
+    applications that need license information before activation, e.g. the license
+    type.
+
+    This function must be called after SetProductData(). It does not
+    require SetProductId() to be called first.
+
+    PARAMETERS:
+    * licenseKey - the license key to look up.
+    * licenseLookupInfo - pointer to the struct that receives the license information.
+
+    RETURN CODES: LA_OK, LA_E_PRODUCT_DATA, LA_E_LICENSE_KEY, LA_E_INET, LA_E_SERVER,
+    LA_E_CLIENT, LA_E_RATE_LIMIT
+
+    NOTE: This function neither validates the license nor stores anything on the
+    device, and it has no effect on the activation state of the application. Use
+    ActivateLicense() to activate the license.
+*/
+LEXACTIVATOR_API int LA_CC LookupLicense(CSTRTYPE licenseKey, LicenseLookupInfo *licenseLookupInfo);
+
+/*
     FUNCTION: ActivateLicense()
 
     PURPOSE: Activates the license by contacting the Cryptlex servers. It
@@ -1162,9 +1420,10 @@ LEXACTIVATOR_API int LA_CC AuthenticateUserWithIdToken(CSTRTYPE idToken);
     a button click.
 
     RETURN CODES: LA_OK, LA_EXPIRED, LA_SUSPENDED, LA_E_REVOKED, LA_FAIL, LA_E_PRODUCT_ID,
-    LA_E_INET, LA_E_VM, LA_E_TIME, LA_E_ACTIVATION_LIMIT, LA_E_FREE_PLAN_ACTIVATION_LIMIT_REACHED, LA_E_SERVER, LA_E_CLIENT,
-    LA_E_AUTHENTICATION_FAILED, LA_E_LICENSE_TYPE, LA_E_COUNTRY, LA_E_IP, LA_E_RATE_LIMIT, LA_E_LICENSE_KEY,
-    LA_E_RELEASE_VERSION_NOT_ALLOWED, LA_E_RELEASE_VERSION_FORMAT, LA_E_LICENSE_NOT_EFFECTIVE
+    LA_E_INET, LA_E_VM, LA_E_TIME, LA_E_TIME_MODIFIED, LA_E_ACTIVATION_LIMIT, LA_E_FREE_PLAN_ACTIVATION_LIMIT_REACHED,
+    LA_E_SERVER, LA_E_CLIENT, LA_E_AUTHENTICATION_FAILED, LA_E_LICENSE_TYPE, LA_E_COUNTRY, LA_E_IP, LA_E_RATE_LIMIT,
+    LA_E_LICENSE_KEY, LA_E_RELEASE_VERSION_NOT_ALLOWED, LA_E_RELEASE_VERSION_FORMAT, LA_E_LICENSE_NOT_EFFECTIVE,
+    LA_E_INSUFFICIENT_SYSTEM_RESOURCES, LA_E_CUSTOM_ATTRIBUTE_INVALID
 
 */
 LEXACTIVATOR_API int LA_CC ActivateLicense();
@@ -1178,7 +1437,7 @@ LEXACTIVATOR_API int LA_CC ActivateLicense();
     * filePath - path of the offline activation response file.
 
     RETURN CODES: LA_OK, LA_EXPIRED, LA_FAIL, LA_E_PRODUCT_ID, LA_E_LICENSE_KEY, LA_E_OFFLINE_RESPONSE_FILE
-    LA_E_VM, LA_E_TIME, LA_E_FILE_PATH, LA_E_OFFLINE_RESPONSE_FILE_EXPIRED
+    LA_E_VM, LA_E_TIME, LA_E_TIME_MODIFIED, LA_E_FILE_PATH, LA_E_OFFLINE_RESPONSE_FILE_EXPIRED
 */
 LEXACTIVATOR_API int LA_CC ActivateLicenseOffline(CSTRTYPE filePath);
 
@@ -1205,8 +1464,9 @@ LEXACTIVATOR_API int LA_CC GenerateOfflineActivationRequest(CSTRTYPE filePath);
     a button click.
 
     RETURN CODES: LA_OK, LA_E_DEACTIVATION_LIMIT, LA_FAIL, LA_E_PRODUCT_ID, LA_E_TIME
-    LA_E_LICENSE_KEY, LA_E_INET, LA_E_SERVER, LA_E_RATE_LIMIT, LA_E_TIME_MODIFIED,
-    LA_E_MACHINE_FINGERPRINT, LA_E_RELEASE_VERSION_NOT_ALLOWED, LA_E_ACTIVATION_NOT_FOUND
+    LA_E_LICENSE_KEY, LA_E_INET, LA_E_SERVER, LA_E_CLIENT, LA_E_RATE_LIMIT, LA_E_TIME_MODIFIED,
+    LA_E_MACHINE_FINGERPRINT, LA_E_RELEASE_VERSION_NOT_ALLOWED, LA_E_ACTIVATION_NOT_FOUND,
+    LA_E_INSUFFICIENT_SYSTEM_RESOURCES
 */
 LEXACTIVATOR_API int LA_CC DeactivateLicense();
 
@@ -1223,7 +1483,7 @@ LEXACTIVATOR_API int LA_CC DeactivateLicense();
     * filePath - path of the file for the offline request.
 
     RETURN CODES: LA_OK, LA_FAIL, LA_E_PRODUCT_ID, LA_E_LICENSE_KEY, LA_E_FILE_PERMISSION,
-    LA_E_TIME, LA_E_TIME_MODIFIED
+    LA_E_TIME, LA_E_TIME_MODIFIED, LA_E_INSUFFICIENT_SYSTEM_RESOURCES
 */
 LEXACTIVATOR_API int LA_CC GenerateOfflineDeactivationRequest(CSTRTYPE filePath);
 
@@ -1245,7 +1505,8 @@ LEXACTIVATOR_API int LA_CC GenerateOfflineDeactivationRequest(CSTRTYPE filePath)
 
     RETURN CODES: LA_OK, LA_EXPIRED, LA_SUSPENDED, LA_GRACE_PERIOD_OVER, LA_FAIL,
     LA_E_PRODUCT_ID, LA_E_LICENSE_KEY, LA_E_TIME, LA_E_TIME_MODIFIED, LA_E_MACHINE_FINGERPRINT,
-    LA_E_RELEASE_VERSION_NOT_ALLOWED, LA_E_OS_USER, LA_E_FEATURE_ENTITLEMENTS_INVALID
+    LA_E_RELEASE_VERSION_NOT_ALLOWED, LA_E_OS_USER, LA_E_FEATURE_ENTITLEMENTS_INVALID,
+    LA_E_INSUFFICIENT_SYSTEM_RESOURCES
 
     NOTE: If application was activated offline using ActivateLicenseOffline() function, you
     may want to set grace period to 0 to ignore grace period.
@@ -1264,7 +1525,8 @@ LEXACTIVATOR_API int LA_CC IsLicenseGenuine();
 
     RETURN CODES: LA_OK, LA_EXPIRED, LA_SUSPENDED, LA_GRACE_PERIOD_OVER, LA_FAIL,
     LA_E_PRODUCT_ID, LA_E_LICENSE_KEY, LA_E_TIME, LA_E_TIME_MODIFIED, LA_E_MACHINE_FINGERPRINT,
-    LA_E_RELEASE_VERSION_NOT_ALLOWED, LA_E_OS_USER, LA_E_FEATURE_ENTITLEMENTS_INVALID
+    LA_E_RELEASE_VERSION_NOT_ALLOWED, LA_E_OS_USER, LA_E_FEATURE_ENTITLEMENTS_INVALID,
+    LA_E_INSUFFICIENT_SYSTEM_RESOURCES
 
     NOTE: You may want to set grace period to 0 to ignore grace period.
 */
@@ -1290,7 +1552,7 @@ LEXACTIVATOR_API int LA_CC IsLicenseValid();
     LA_E_INET, LA_E_VM, LA_E_TIME, LA_E_ACTIVATION_LIMIT, LA_E_FREE_PLAN_ACTIVATION_LIMIT_REACHED,
     LA_E_SERVER, LA_E_CLIENT, LA_E_TIME_MODIFIED, LA_E_AUTHENTICATION_FAILED, LA_E_LICENSE_TYPE,
     LA_E_COUNTRY, LA_E_IP, LA_E_RATE_LIMIT, LA_E_LICENSE_KEY, LA_E_RELEASE_VERSION_NOT_ALLOWED,
-    LA_E_RELEASE_VERSION_FORMAT, LA_E_LICENSE_NOT_EFFECTIVE
+    LA_E_RELEASE_VERSION_FORMAT, LA_E_LICENSE_NOT_EFFECTIVE, LA_E_INSUFFICIENT_SYSTEM_RESOURCES
 
 */
 LEXACTIVATOR_API int LA_CC SyncLicenseActivation();
@@ -1305,7 +1567,8 @@ LEXACTIVATOR_API int LA_CC SyncLicenseActivation();
     the user's computer, ideally on a button click.
 
     RETURN CODES: LA_OK, LA_TRIAL_EXPIRED, LA_FAIL, LA_E_PRODUCT_ID, LA_E_INET,
-    LA_E_VM, LA_E_TIME, LA_E_SERVER, LA_E_CLIENT, LA_E_COUNTRY, LA_E_IP, LA_E_RATE_LIMIT
+    LA_E_VM, LA_E_TIME, LA_E_TIME_MODIFIED, LA_E_SERVER, LA_E_CLIENT, LA_E_COUNTRY, LA_E_IP, LA_E_RATE_LIMIT,
+    LA_E_CUSTOM_ATTRIBUTE_INVALID
 */
 LEXACTIVATOR_API int LA_CC ActivateTrial();
 
@@ -1340,7 +1603,7 @@ LEXACTIVATOR_API int LA_CC SyncTrialActivation();
     * filePath - path of the offline activation response file.
 
     RETURN CODES: LA_OK, LA_TRIAL_EXPIRED, LA_FAIL, LA_E_PRODUCT_ID, LA_E_OFFLINE_RESPONSE_FILE
-    LA_E_VM, LA_E_TIME, LA_E_FILE_PATH, LA_E_OFFLINE_RESPONSE_FILE_EXPIRED
+    LA_E_VM, LA_E_TIME, LA_E_TIME_MODIFIED, LA_E_FILE_PATH, LA_E_OFFLINE_RESPONSE_FILE_EXPIRED
 */
 LEXACTIVATOR_API int LA_CC ActivateTrialOffline(CSTRTYPE filePath);
 
@@ -1470,7 +1733,12 @@ LEXACTIVATOR_API int LA_CC ResetActivationMeterAttributeUses(CSTRTYPE name);
 
     PURPOSE: Resets the activation and trial data stored in the machine.
 
-    This function is meant for developer testing only.
+    It clears the data locally without contacting the Cryptlex servers,
+    so the activation is not released and continues to occupy an activation
+    slot of the license.
+
+    To deactivate the license and free up the activation slot, use the
+    DeactivateLicense() function instead.
 
     RETURN CODES: LA_OK, LA_E_PRODUCT_ID
 
