@@ -226,6 +226,19 @@ module LexActivator
   # @scope class
   attach_function :SetCacheMode, :SetCacheMode, [:uint], :int
 
+  # @method SetTlsPeerVerification(enable)
+  # @param [Integer] enable - 0 to disable TLS/SSL peer verification, 1 to enable it. Only supported on Linux.
+  # @return [Integer]
+  # @scope class
+  attach_function :SetTlsPeerVerification, :SetTlsPeerVerification, [:uint], :int
+
+  # @method SetTlsTrustStore(caBundleFilePath, caDirectoryPath)
+  # @param [String] caBundleFilePath - path to a certificate bundle file, or nil. Only supported on Linux.
+  # @param [String] caDirectoryPath - path to a directory of CA certificates, or nil. Only supported on Linux.
+  # @return [Integer]
+  # @scope class
+  attach_function :SetTlsTrustStore, :SetTlsTrustStore, [:string, :string], :int
+
   # @method SetCustomAttribute(resourceType, name, value)
   # @param [Integer] resourceType - specifies the type of resource associated with the custom attribute.
   # @param [String] name - specifies the name of the custom attribute.

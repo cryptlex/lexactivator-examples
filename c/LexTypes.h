@@ -141,6 +141,23 @@ typedef struct
 } Metadata;
 
 /*
+    STRUCT: CustomAttribute
+
+    MEMBERS:
+    * name         - Name of the custom attribute.
+    * value        - Value of the custom attribute.
+    * dataType     - Data type of the custom attribute.
+    * resourceType - Resource the custom attribute belongs to. One of the LA_RESOURCE_TYPE_* values.
+*/
+typedef struct
+{
+    CHARTYPE name[BUFFER_SIZE_256];
+    CHARTYPE value[BUFFER_SIZE_1024];
+    CHARTYPE dataType[BUFFER_SIZE_256];
+    uint32_t resourceType;
+} CustomAttribute;
+
+/*
     STRUCT: UserLicense
 
     MEMBERS:
@@ -164,20 +181,33 @@ typedef struct
 } UserLicense;
 
 /*
-    STRUCT: CustomAttribute
+    STRUCT: DataStoreInfo
 
     MEMBERS:
-    * name         - Name of the custom attribute.
-    * value        - Value of the custom attribute.
-    * dataType     - Data type of the custom attribute.
-    * resourceType - Resource the custom attribute belongs to. One of the LA_RESOURCE_TYPE_* values.
+    * storageKind            - Kind of storage used on the current platform ("file", "registry" or "in-memory").
+    * permissionFlag         - Permission flag in effect ("la-user", "la-system", "la-all-users" or "la-in-memory").
+    * isCustomDataDirectory  - Whether the directory set using SetDataDirectory() is in effect (1) or not (0).
+    * path                   - Location of the data store.
 */
 typedef struct
 {
-    CHARTYPE name[BUFFER_SIZE_256];
-    CHARTYPE value[BUFFER_SIZE_1024];
-    CHARTYPE dataType[BUFFER_SIZE_256];
-    uint32_t resourceType;
-} CustomAttribute;
+    CHARTYPE storageKind[BUFFER_SIZE_256];
+    CHARTYPE permissionFlag[BUFFER_SIZE_256];
+    uint32_t isCustomDataDirectory;
+    CHARTYPE path[BUFFER_SIZE_1024];
+} DataStoreInfo;
+
+/*
+    STRUCT: LicenseLookupInfo
+
+    MEMBERS:
+    * key   - License key.
+    * type  - Type of the license (e.g., "node-locked", "hosted-floating").
+*/
+typedef struct
+{
+    CHARTYPE key[BUFFER_SIZE_256];
+    CHARTYPE type[BUFFER_SIZE_256];
+} LicenseLookupInfo;
 
 #endif // LEX_TYPES_H

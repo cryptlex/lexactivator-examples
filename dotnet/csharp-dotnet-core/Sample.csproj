@@ -10,7 +10,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Cryptlex.LexActivator" Version="3.47.0" />
+    <PackageReference Include="Cryptlex.LexActivator" Version="3.48.4" />
   </ItemGroup>
 
 </Project>
