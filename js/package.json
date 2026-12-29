@@ -11,6 +11,6 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "@cryptlex/lexactivator": "^3.48.4"
+    "@cryptlex/lexactivator": "^3.49.0"
   }
 }

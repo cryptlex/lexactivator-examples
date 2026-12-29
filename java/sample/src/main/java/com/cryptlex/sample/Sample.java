@@ -48,7 +48,7 @@ public class Sample {
                 int trialStatus;
                 trialStatus = LexActivator.IsTrialGenuine();
                 if (LexActivator.LA_OK == trialStatus) {
-                    int trialExpiryDate = LexActivator.GetTrialExpiryDate();
+                    long trialExpiryDate = LexActivator.GetTrialExpiryDate();
                     long daysLeft = (trialExpiryDate - Instant.now().getEpochSecond()) / 86400;
                     System.out.println("Trial days left: " + daysLeft);
                 } else if (LexActivator.LA_TRIAL_EXPIRED == trialStatus) {
@@ -60,7 +60,7 @@ public class Sample {
                     // Activating the trial
                     trialStatus = LexActivator.ActivateTrial(); // Ideally on a button click inside a dialog
                     if (LexActivator.LA_OK == trialStatus) {
-                        int trialExpiryDate = LexActivator.GetTrialExpiryDate();
+                        long trialExpiryDate = LexActivator.GetTrialExpiryDate();
                         long daysLeft = (trialExpiryDate - Instant.now().getEpochSecond()) / 86400;
                         System.out.println("Trial days left: " + daysLeft);
                     } else {

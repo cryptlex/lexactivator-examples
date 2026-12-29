@@ -2362,6 +2362,108 @@ type
     constructor Create;
   end;
 
+    (*
+        CODE: LA_E_INSUFFICIENT_SYSTEM_RESOURCES
+
+        MESSAGE: Insufficient system resources to complete the operation.
+    *)
+
+  ELAInsufficientSystemResourcesException = class(ELAException)
+  public
+    constructor Create;
+  end;
+
+    (*
+        CODE: LA_E_CUSTOM_ATTRIBUTE_NAME_LENGTH
+
+        MESSAGE: The custom attribute name length is more than 256 characters.
+    *)
+
+  ELACustomAttributeNameLengthException = class(ELAException)
+  public
+    constructor Create;
+  end;
+
+    (*
+        CODE: LA_E_CUSTOM_ATTRIBUTE_VALUE_LENGTH
+
+        MESSAGE: The custom attribute value length is more than 1024 characters.
+    *)
+
+  ELACustomAttributeValueLengthException = class(ELAException)
+  public
+    constructor Create;
+  end;
+
+    (*
+        CODE: LA_E_CUSTOM_ATTRIBUTE_LIMIT
+
+        MESSAGE: The maximum allowed number of custom attributes have already
+        been set.
+    *)
+
+  ELACustomAttributeLimitException = class(ELAException)
+  public
+    constructor Create;
+  end;
+
+    (*
+        CODE: LA_E_CUSTOM_ATTRIBUTE_NOT_FOUND
+
+        MESSAGE: The custom attribute does not exist, or the application does
+        not have read access to it.
+    *)
+
+  ELACustomAttributeNotFoundException = class(ELAException)
+  public
+    constructor Create;
+  end;
+
+    (*
+        CODE: LA_E_CUSTOM_ATTRIBUTE_RESOURCE_TYPE_INVALID
+
+        MESSAGE: Invalid custom attribute resource type.
+    *)
+
+  ELACustomAttributeResourceTypeInvalidException = class(ELAException)
+  public
+    constructor Create;
+  end;
+
+    (*
+        CODE: LA_E_CUSTOM_ATTRIBUTE_ACCESS_DENIED
+
+        MESSAGE: The application does not have write access to the custom
+        attribute.
+    *)
+
+  ELACustomAttributeAccessDeniedException = class(ELAException)
+  public
+    constructor Create;
+  end;
+
+    (*
+        CODE: LA_E_CUSTOM_ATTRIBUTE_INVALID
+
+        MESSAGE: Invalid custom attribute.
+    *)
+
+  ELACustomAttributeInvalidException = class(ELAException)
+  public
+    constructor Create;
+  end;
+
+    (*
+        CODE: LA_E_USER_NOT_AUTHORIZED
+
+        MESSAGE: The user is not authorized to use the license.
+    *)
+
+  ELAUserNotAuthorizedException = class(ELAException)
+  public
+    constructor Create;
+  end;
+
 implementation
 
 uses
@@ -3058,6 +3160,81 @@ const
     *)
 
   LA_E_ACTIVATION_CLONE_DETECTED = TLAStatusCode(114);
+
+    (*
+        CODE: LA_E_INSUFFICIENT_SYSTEM_RESOURCES
+
+        MESSAGE: Insufficient system resources to complete the operation.
+    *)
+
+  LA_E_INSUFFICIENT_SYSTEM_RESOURCES = TLAStatusCode(118);
+
+    (*
+        CODE: LA_E_CUSTOM_ATTRIBUTE_NAME_LENGTH
+
+        MESSAGE: The custom attribute name length is more than 256 characters.
+    *)
+
+  LA_E_CUSTOM_ATTRIBUTE_NAME_LENGTH = TLAStatusCode(119);
+
+    (*
+        CODE: LA_E_CUSTOM_ATTRIBUTE_VALUE_LENGTH
+
+        MESSAGE: The custom attribute value length is more than 1024 characters.
+    *)
+
+  LA_E_CUSTOM_ATTRIBUTE_VALUE_LENGTH = TLAStatusCode(120);
+
+    (*
+        CODE: LA_E_CUSTOM_ATTRIBUTE_LIMIT
+
+        MESSAGE: The maximum allowed number of custom attributes have already
+        been set.
+    *)
+
+  LA_E_CUSTOM_ATTRIBUTE_LIMIT = TLAStatusCode(121);
+
+    (*
+        CODE: LA_E_CUSTOM_ATTRIBUTE_NOT_FOUND
+
+        MESSAGE: The custom attribute does not exist, or the application does
+        not have read access to it.
+    *)
+
+  LA_E_CUSTOM_ATTRIBUTE_NOT_FOUND = TLAStatusCode(122);
+
+    (*
+        CODE: LA_E_CUSTOM_ATTRIBUTE_RESOURCE_TYPE_INVALID
+
+        MESSAGE: Invalid custom attribute resource type.
+    *)
+
+  LA_E_CUSTOM_ATTRIBUTE_RESOURCE_TYPE_INVALID = TLAStatusCode(123);
+
+    (*
+        CODE: LA_E_CUSTOM_ATTRIBUTE_ACCESS_DENIED
+
+        MESSAGE: The application does not have write access to the custom
+        attribute.
+    *)
+
+  LA_E_CUSTOM_ATTRIBUTE_ACCESS_DENIED = TLAStatusCode(124);
+
+    (*
+        CODE: LA_E_CUSTOM_ATTRIBUTE_INVALID
+
+        MESSAGE: Invalid custom attribute.
+    *)
+
+  LA_E_CUSTOM_ATTRIBUTE_INVALID = TLAStatusCode(125);
+
+    (*
+        CODE: LA_E_USER_NOT_AUTHORIZED
+
+        MESSAGE: The user is not authorized to use the license.
+    *)
+
+  LA_E_USER_NOT_AUTHORIZED = TLAStatusCode(126);
 
 (*********************************************************************************)
 
@@ -5177,6 +5354,15 @@ begin
     LA_E_DEVICE_VALIDATION_FAILED: Result := ELADeviceValidationFailedException.Create;
     LA_E_FINGERPRINT_VALIDATION_GRACE_PERIOD_OVER: Result := ELAFingerprintValidationGracePeriodOverException.Create;
     LA_E_ACTIVATION_CLONE_DETECTED: Result := ELAActivationCloneDetectedException.Create;
+    LA_E_INSUFFICIENT_SYSTEM_RESOURCES: Result := ELAInsufficientSystemResourcesException.Create;
+    LA_E_CUSTOM_ATTRIBUTE_NAME_LENGTH: Result := ELACustomAttributeNameLengthException.Create;
+    LA_E_CUSTOM_ATTRIBUTE_VALUE_LENGTH: Result := ELACustomAttributeValueLengthException.Create;
+    LA_E_CUSTOM_ATTRIBUTE_LIMIT: Result := ELACustomAttributeLimitException.Create;
+    LA_E_CUSTOM_ATTRIBUTE_NOT_FOUND: Result := ELACustomAttributeNotFoundException.Create;
+    LA_E_CUSTOM_ATTRIBUTE_RESOURCE_TYPE_INVALID: Result := ELACustomAttributeResourceTypeInvalidException.Create;
+    LA_E_CUSTOM_ATTRIBUTE_ACCESS_DENIED: Result := ELACustomAttributeAccessDeniedException.Create;
+    LA_E_CUSTOM_ATTRIBUTE_INVALID: Result := ELACustomAttributeInvalidException.Create;
+    LA_E_USER_NOT_AUTHORIZED: Result := ELAUserNotAuthorizedException.Create;
   else
     Result := ELAUnknownErrorCodeException.Create(ErrorCode);
   end;
@@ -5723,6 +5909,60 @@ constructor ELAActivationCloneDetectedException.Create;
 begin
   inherited Create('Activation clone detected');
   FErrorCode := LA_E_ACTIVATION_CLONE_DETECTED;
+end;
+
+constructor ELAInsufficientSystemResourcesException.Create;
+begin
+  inherited Create('Insufficient system resources to complete the operation');
+  FErrorCode := LA_E_INSUFFICIENT_SYSTEM_RESOURCES;
+end;
+
+constructor ELACustomAttributeNameLengthException.Create;
+begin
+  inherited Create('The custom attribute name length is more than 256 characters');
+  FErrorCode := LA_E_CUSTOM_ATTRIBUTE_NAME_LENGTH;
+end;
+
+constructor ELACustomAttributeValueLengthException.Create;
+begin
+  inherited Create('The custom attribute value length is more than 1024 characters');
+  FErrorCode := LA_E_CUSTOM_ATTRIBUTE_VALUE_LENGTH;
+end;
+
+constructor ELACustomAttributeLimitException.Create;
+begin
+  inherited Create('The maximum allowed number of custom attributes have already been set');
+  FErrorCode := LA_E_CUSTOM_ATTRIBUTE_LIMIT;
+end;
+
+constructor ELACustomAttributeNotFoundException.Create;
+begin
+  inherited Create('The custom attribute does not exist, or the application does not have read access to it');
+  FErrorCode := LA_E_CUSTOM_ATTRIBUTE_NOT_FOUND;
+end;
+
+constructor ELACustomAttributeResourceTypeInvalidException.Create;
+begin
+  inherited Create('Invalid custom attribute resource type');
+  FErrorCode := LA_E_CUSTOM_ATTRIBUTE_RESOURCE_TYPE_INVALID;
+end;
+
+constructor ELACustomAttributeAccessDeniedException.Create;
+begin
+  inherited Create('The application does not have write access to the custom attribute');
+  FErrorCode := LA_E_CUSTOM_ATTRIBUTE_ACCESS_DENIED;
+end;
+
+constructor ELACustomAttributeInvalidException.Create;
+begin
+  inherited Create('Invalid custom attribute');
+  FErrorCode := LA_E_CUSTOM_ATTRIBUTE_INVALID;
+end;
+
+constructor ELAUserNotAuthorizedException.Create;
+begin
+  inherited Create('The user is not authorized to use the license.');
+  FErrorCode := LA_E_USER_NOT_AUTHORIZED;
 end;
 
 initialization
