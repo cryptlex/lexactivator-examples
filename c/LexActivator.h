@@ -206,8 +206,11 @@ LEXACTIVATOR_API int LA_CC SetJniEnv(JNIEnv* env);
     This function should be used for network testing only in case of network errors.
     By default logging is disabled.
 
-    This function generates the lexactivator-logs.log file in the same directory
-    where the application is running.
+    This function generates the lexactivator-logs.log file in the current working
+    directory. If that directory is not writable, the file is created in the directory
+    of the application's executable, and otherwise in ProgramData on Windows or the
+    system temp directory on Linux and macOS. If none of them is writable, logging
+    stays disabled.
 
     PARAMETERS :
     *enable - 0 or 1 to disable or enable logging.
@@ -541,9 +544,13 @@ LEXACTIVATOR_API int LA_CC SetCacheMode(uint32_t enable);
 
    PURPOSE: Enables or disables TLS/SSL peer certificate verification.
 
-   Use enable = 1 to explicitly enable verification. Use SetTlsTrustStore() to
-   specify the certificate bundle or CA directory explicitly; otherwise the SDK
-   probes the following standard system paths and uses the first one found:
+   Verification is enabled by default on every platform. Use enable = 0 to turn it
+   off, e.g. behind a TLS-intercepting proxy whose CA you cannot add with
+   SetTlsTrustStore().
+
+   Use SetTlsTrustStore() to specify the certificate bundle or CA directory
+   explicitly. Otherwise, on Linux, the SDK probes the following standard system
+   paths and uses the first one found:
 
    CA bundle file candidates (CURLOPT_CAINFO), in order:
      /etc/ssl/certs/ca-certificates.crt
@@ -561,10 +568,22 @@ LEXACTIVATOR_API int LA_CC SetCacheMode(uint32_t enable);
      /etc/ssl/certs
      /etc/pki/tls/certs
      /etc/openssl/certs
+   (a CA directory is only searched for certificates under their subject-hash names,
+   so one without such names is skipped; see SetTlsTrustStore())
 
-   NOTE: This function is only supported on Linux. On Linux, TLS/SSL peer
-   verification is disabled by default; on all other platforms, it is enabled
-   by default, and this function has no effect.
+   If none of these exists, as on a minimal container image without the
+   ca-certificates package, the SDK falls back to the Mozilla root CA list built into
+   it. That list is refreshed with each SDK release; servers whose certificate comes
+   from a private CA (e.g. a self-hosted server) still need SetTlsTrustStore().
+
+   On Android the system CA store is used (/apex/com.android.conscrypt/cacerts,
+   else /system/etc/security/cacerts). If it cannot be read, HTTPS requests fail
+   until a store is set with SetTlsTrustStore().
+
+   NOTE: This function is only supported on Linux and Android. Earlier SDK versions
+   disabled verification by default on both; it is now enabled.
+   On all other platforms verification is always enabled and this function has no
+   effect.
 
    PARAMETERS:
    * enable - 0 to disable peer verification, 1 to enable it.
@@ -581,19 +600,23 @@ LEXACTIVATOR_API int LA_CC SetTlsPeerVerification(uint32_t enable);
    are probed automatically when verification is enabled. See SetTlsPeerVerification()
    for the list of candidate paths used during automatic resolution.
 
-   When a path is provided, only the provided path(s) are used and the standard system
-   paths are not added. Pass NULL for any source you don't want to use. Passing NULL for
+   When a path is provided, only the provided path(s) are used; neither the standard
+   system paths nor the built-in Mozilla root list are added. Pass NULL for any source you don't want to use. Passing NULL for
    both arguments resets the trust store to the standard system paths.
 
    If either path is provided and does not exist, LA_E_FILE_PATH is returned and no
    change is made.
 
-   NOTE: This function is only supported on Linux. It only configures the trust store;
-   call SetTlsPeerVerification(1) to enable verification.
+   NOTE: This function is only supported on Linux and Android. It only configures the
+   trust store; verification itself is controlled by SetTlsPeerVerification().
 
    PARAMETERS:
    * caBundleFilePath - path to a certificate bundle file (CURLOPT_CAINFO)
-   * caDirectoryPath - path to a directory of CA certificates (CURLOPT_CAPATH)
+   * caDirectoryPath - path to a directory of CA certificates (CURLOPT_CAPATH). The
+     certificates must be stored under OpenSSL's subject-hash names (<hash>.0, <hash>.1,
+     ...), as created by c_rehash or "openssl rehash"; files with any other name are
+     ignored. The system directories of Debian, Ubuntu and Alpine are already hashed.
+     For a plain folder of PEM files, rehash it or pass a single bundle file instead.
 
    RETURN CODES: LA_OK, LA_E_FILE_PATH
 */

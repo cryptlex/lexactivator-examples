@@ -365,4 +365,8 @@ module LexStatusCodes
   # CODE: LA_E_CUSTOM_ATTRIBUTE_INVALID
   # MESSAGE: Invalid custom attribute.
   LA_E_CUSTOM_ATTRIBUTE_INVALID = 125
+
+  # CODE: LA_E_USER_NOT_AUTHORIZED
+  # MESSAGE: The user is not authorized to use the license.
+  LA_E_USER_NOT_AUTHORIZED = 126
 end
