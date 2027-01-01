@@ -9,7 +9,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  lexactivator: ^3.49.0
+  lexactivator: ^3.49.1
 
 dev_dependencies:
   flutter_test:
